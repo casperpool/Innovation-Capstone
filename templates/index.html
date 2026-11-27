@@ -1,31 +1,232 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <meta name="color-scheme" content="light dark">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>TFT Comp Tracker</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0f1117;
+            --surface: #181b24;
+            --surface-2: #1f2330;
+            --border: #2b3040;
+            --text: #e6e8ef;
+            --muted: #9aa1b5;
+            --accent: #6c8cff;
+
+            --rank-s: #ff4d5e;
+            --rank-a: #ff9f43;
+            --rank-b: #f5d547;
+            --rank-c: #4cd38a;
+            --rank-d: #4da3ff;
+            --rank-f: #9b8cff;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 32px 20px 64px;
+        }
+
+        h1 { margin: 0 0 4px; font-size: 2rem; }
+        .tagline { margin: 0 0 28px; color: var(--muted); }
+        h2 { font-size: 1.1rem; margin: 0 0 14px; }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 32px;
+        }
+
+        .row { display: flex; gap: 12px; }
+        .row input { flex: 1; }
+
+        input, select, textarea {
+            width: 100%;
+            margin-bottom: 12px;
+            padding: 10px 12px;
+            background: var(--surface-2);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        select { width: 130px; }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.25);
+        }
+
+        textarea { resize: vertical; min-height: 90px; }
+
+        button {
+            background: var(--accent);
+            color: #0b0d14;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover { filter: brightness(1.1); }
+
+        .comp {
+            --rank-color: #5b6275;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 5px solid var(--rank-color);
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin-bottom: 14px;
+        }
+
+        .rank-s { --rank-color: var(--rank-s); }
+        .rank-a { --rank-color: var(--rank-a); }
+        .rank-b { --rank-color: var(--rank-b); }
+        .rank-c { --rank-color: var(--rank-c); }
+        .rank-d { --rank-color: var(--rank-d); }
+        .rank-f { --rank-color: var(--rank-f); }
+
+        .comp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .comp h3 { margin: 0; font-size: 1.15rem; }
+
+        .badge {
+            background: var(--rank-color);
+            color: #11131a;
+            font-weight: 800;
+            min-width: 34px;
+            text-align: center;
+            padding: 4px 10px;
+            border-radius: 8px;
+        }
+
+        .units { margin: 8px 0 0; color: var(--muted); }
+        .units strong { color: var(--text); }
+        .notes { margin: 10px 0 0; white-space: pre-wrap; }
+        .empty { color: var(--muted); }
+                .actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .edit-box { flex: 1; }
+
+        .edit-box summary {
+            display: inline-block;
+            cursor: pointer;
+            list-style: none;
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface-2);
+            font-weight: 600;
+        }
+
+        .edit-box summary::-webkit-details-marker { display: none; }
+        .edit-box summary:hover { border-color: var(--accent); }
+        .edit-box form { margin-top: 14px; }
+
+        button.danger {
+            background: transparent;
+            color: #ff6b7a;
+            border: 1px solid #5a2a33;
+        }
+
+        button.danger:hover { background: #3a1d24; filter: none; }
+    </style>
 </head>
 <body>
-    <h1>TFT Comp Tracker</h1>
+    <div class="container">
+        <h1>TFT Comp Tracker</h1>
+        <p class="tagline"></p>
 
-    <h2>Add a comp</h2>
-    <form method="POST">
-        <p><input type="text" name="name" placeholder="Comp name" required></p> 
-        <p><input type="text" name="units" placeholder="Key units"></p>
-        <p><input type="text" name="rank" placeholder="Rank"></p>
-        <p><textarea name="notes" placeholder="Notes" rows="4" cols="40"></textarea></p>
-        <button type="submit">Save comp</button>
-    </form>
-
-    <h2>My comps</h2>
-    {% for comp in comps %}
-        <div>
-            <h3>{{ comp.name }}</h3>
-            <p><strong>Units:</strong> {{ comp.units }}</p>
-            <p><strong>Rank:</strong> {{ comp.rank }}</p>
-            <p>{{ comp.notes }}</p>
+        <div class="panel">
+            <h2>Add a comp</h2>
+            <form method="POST">
+                <div class="row">
+                    <input type="text" name="name" placeholder="Comp name" required>
+                    <select name="rank" required>
+                        <option value="" disabled selected>Rank</option>
+                        {% for r in ranks %}
+                            <option value="{{ r }}">{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <input type="text" name="units" placeholder="Key units">
+                <textarea name="notes" placeholder="Notes"></textarea>
+                <button type="submit">Save comp</button>
+            </form>
         </div>
-    {% else %}
-        <p>No comps yet.</p>
-    {% endfor %}
+
+                <h2>My comps</h2>
+        {% for comp in comps %}
+            <div class="comp {% if comp.rank %}rank-{{ comp.rank|lower }}{% endif %}">
+                <div class="comp-header">
+                    <h3>{{ comp.name }}</h3>
+                    {% if comp.rank %}<span class="badge">{{ comp.rank }}</span>{% endif %}
+                </div>
+                {% if comp.units %}
+                    <p class="units"><strong>Units:</strong> {{ comp.units }}</p>
+                {% endif %}
+                {% if comp.notes %}
+                    <p class="notes">{{ comp.notes }}</p>
+                {% endif %}
+
+                <div class="actions">
+                    <details class="edit-box">
+                        <summary>Edit</summary>
+                        <form method="POST" action="{{ url_for('edit', comp_id=comp.id) }}">
+                            <div class="row">
+                                <input type="text" name="name" value="{{ comp.name }}" required>
+                                <select name="rank" required>
+                                    <option value="" disabled {% if comp.rank not in ranks %}selected{% endif %}>Rank</option>
+                                    {% for r in ranks %}
+                                        <option value="{{ r }}" {% if r == comp.rank %}selected{% endif %}>{{ r }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <input type="text" name="units" value="{{ comp.units or '' }}" placeholder="Key units">
+                            <textarea name="notes" placeholder="Notes">{{ comp.notes or '' }}</textarea>
+                            <button type="submit">Save changes</button>
+                        </form>
+                    </details>
+
+                    <form method="POST" action="{{ url_for('delete', comp_id=comp.id) }}"
+                          onsubmit="return confirm('Delete this comp?');">
+                        <button type="submit" class="danger">Delete</button>
+                    </form>
+                </div>
+            </div>
+        {% else %}
+            <p class="empty">No comps yet.</p>
+        {% endfor %}
+    </div>
 </body>
 </html>
