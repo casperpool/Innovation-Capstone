@@ -160,6 +160,55 @@
         }
 
         button.danger:hover { background: #3a1d24; filter: none; }
+
+                .row select.wide { flex: 1; width: auto; }
+
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .list-header h2 { margin: 0; }
+
+        .sort {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .sort a {
+            color: var(--muted);
+            text-decoration: none;
+            padding: 4px 12px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+        }
+
+        .sort a:hover { border-color: var(--accent); color: var(--text); }
+
+        .sort a.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #0b0d14;
+            font-weight: 600;
+        }
+
+        .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+        .tag {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.85rem;
+            padding: 2px 10px;
+            border-radius: 999px;
+        }
     </style>
 </head>
 <body>
@@ -167,7 +216,7 @@
         <h1>TFT Comp Tracker</h1>
         <p class="tagline"></p>
 
-        <div class="panel">
+                <div class="panel">
             <h2>Add a comp</h2>
             <form method="POST">
                 <div class="row">
@@ -179,19 +228,49 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div class="row">
+                    <select name="comp_type" class="wide" required>
+                        <option value="" disabled selected>Comp type</option>
+                        {% for t in types %}
+                            <option value="{{ t }}">{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="cost" required>
+                        <option value="" disabled selected>Cost</option>
+                        {% for c in costs %}
+                            <option value="{{ c }}">{{ c }}-cost</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 <input type="text" name="units" placeholder="Key units">
                 <textarea name="notes" placeholder="Notes"></textarea>
                 <button type="submit">Save comp</button>
             </form>
         </div>
 
-                <h2>My comps</h2>
+        <div class="list-header">
+            <h2>My comps</h2>
+            <div class="sort">
+                <span>Sort:</span>
+                <a href="{{ url_for('home', sort='newest') }}" class="{% if sort == 'newest' %}active{% endif %}">Newest</a>
+                <a href="{{ url_for('home', sort='rank') }}" class="{% if sort == 'rank' %}active{% endif %}">Rank</a>
+                <a href="{{ url_for('home', sort='cost') }}" class="{% if sort == 'cost' %}active{% endif %}">Cost</a>
+                <a href="{{ url_for('home', sort='name') }}" class="{% if sort == 'name' %}active{% endif %}">Name</a>
+            </div>
+        </div>
+
         {% for comp in comps %}
             <div class="comp {% if comp.rank %}rank-{{ comp.rank|lower }}{% endif %}">
                 <div class="comp-header">
                     <h3>{{ comp.name }}</h3>
                     {% if comp.rank %}<span class="badge">{{ comp.rank }}</span>{% endif %}
                 </div>
+                {% if comp.comp_type or comp.cost %}
+                    <div class="tags">
+                        {% if comp.comp_type %}<span class="tag">{{ comp.comp_type }}</span>{% endif %}
+                        {% if comp.cost %}<span class="tag">{{ comp.cost }}-cost</span>{% endif %}
+                    </div>
+                {% endif %}
                 {% if comp.units %}
                     <p class="units"><strong>Units:</strong> {{ comp.units }}</p>
                 {% endif %}
@@ -202,7 +281,7 @@
                 <div class="actions">
                     <details class="edit-box">
                         <summary>Edit</summary>
-                        <form method="POST" action="{{ url_for('edit', comp_id=comp.id) }}">
+                        <form method="POST" action="{{ url_for('edit', comp_id=comp.id, sort=sort) }}">
                             <div class="row">
                                 <input type="text" name="name" value="{{ comp.name }}" required>
                                 <select name="rank" required>
@@ -212,13 +291,27 @@
                                     {% endfor %}
                                 </select>
                             </div>
+                            <div class="row">
+                                <select name="comp_type" class="wide" required>
+                                    <option value="" disabled {% if comp.comp_type not in types %}selected{% endif %}>Comp type</option>
+                                    {% for t in types %}
+                                        <option value="{{ t }}" {% if t == comp.comp_type %}selected{% endif %}>{{ t }}</option>
+                                    {% endfor %}
+                                </select>
+                                <select name="cost" required>
+                                    <option value="" disabled {% if comp.cost not in costs %}selected{% endif %}>Cost</option>
+                                    {% for c in costs %}
+                                        <option value="{{ c }}" {% if c == comp.cost %}selected{% endif %}>{{ c }}-cost</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
                             <input type="text" name="units" value="{{ comp.units or '' }}" placeholder="Key units">
                             <textarea name="notes" placeholder="Notes">{{ comp.notes or '' }}</textarea>
                             <button type="submit">Save changes</button>
                         </form>
                     </details>
 
-                    <form method="POST" action="{{ url_for('delete', comp_id=comp.id) }}"
+                    <form method="POST" action="{{ url_for('delete', comp_id=comp.id, sort=sort) }}"
                           onsubmit="return confirm('Delete this comp?');">
                         <button type="submit" class="danger">Delete</button>
                     </form>

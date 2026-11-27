@@ -4,6 +4,19 @@ from flask import Flask, render_template, request, redirect, url_for
 app = Flask(__name__)
 DATABASE = "comps.db"
 RANKS = ["S", "A", "B", "C", "D", "F"]
+TYPES = ["Reroll", "Hyper Roll", "Slow Roll", "Fast 8", "Fast 9", "Flex", "Other"]
+COSTS = [1, 2, 3, 4, 5]
+
+# Only these sort choices are allowed. The text on the right goes straight
+# into the SQL query, so it must never come from the user.
+SORT_OPTIONS = {
+    "newest": "id DESC",
+    "rank": "CASE rank WHEN 'S' THEN 1 WHEN 'A' THEN 2 WHEN 'B' THEN 3 "
+            "WHEN 'C' THEN 4 WHEN 'D' THEN 5 WHEN 'F' THEN 6 ELSE 7 END, "
+            "name COLLATE NOCASE",
+    "cost": "cost IS NULL, cost, name COLLATE NOCASE",
+    "name": "name COLLATE NOCASE",
+}
 
 def get_db():
     conn = sqlite3.connect(DATABASE)
@@ -18,45 +31,76 @@ def init_db():
             name TEXT NOT NULL,
             units TEXT,
             rank TEXT,
+            comp_type TEXT,
+            cost INTEGER,
             notes TEXT
         )
     """)
+    # If comps.db already existed, add any columns it's missing
+    existing = [row["name"] for row in conn.execute("PRAGMA table_info(comps)")]
+    if "comp_type" not in existing:
+        conn.execute("ALTER TABLE comps ADD COLUMN comp_type TEXT")
+    if "cost" not in existing:
+        conn.execute("ALTER TABLE comps ADD COLUMN cost INTEGER")
     conn.commit()
     conn.close()
+
+def read_form():
+    """Read and validate the comp form. Used by both add and edit."""
+    rank = request.form.get("rank", "")
+    if rank not in RANKS:
+        rank = ""
+    comp_type = request.form.get("comp_type", "")
+    if comp_type not in TYPES:
+        comp_type = ""
+    try:
+        cost = int(request.form.get("cost", ""))
+    except ValueError:
+        cost = None
+    if cost is not None and not 1 <= cost <= 5:
+        cost = None
+    return (request.form["name"], request.form["units"], rank,
+            comp_type, cost, request.form["notes"])
+
+def back_home():
+    """Go back to the main page, keeping the current sort choice."""
+    return redirect(url_for("home", sort=request.args.get("sort", "newest")))
 
 @app.route("/", methods=["GET", "POST"])
 def home():
-    conn = get_db()
     if request.method == "POST":
-        rank = request.form["rank"]
-        if rank not in RANKS:
-            rank = ""
+        conn = get_db()
         conn.execute(
-            "INSERT INTO comps (name, units, rank, notes) VALUES (?, ?, ?, ?)",
-            (request.form["name"], request.form["units"], rank,
-             request.form["notes"]),
+            "INSERT INTO comps (name, units, rank, comp_type, cost, notes) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            read_form(),
         )
         conn.commit()
         conn.close()
-        return redirect(url_for("home"))
-    comps = conn.execute("SELECT * FROM comps ORDER BY id DESC").fetchall()
+        return back_home()
+
+    sort = request.args.get("sort", "newest")
+    if sort not in SORT_OPTIONS:
+        sort = "newest"
+    conn = get_db()
+    comps = conn.execute(
+        f"SELECT * FROM comps ORDER BY {SORT_OPTIONS[sort]}"
+    ).fetchall()
     conn.close()
-    return render_template("index.html", comps=comps, ranks=RANKS)
+    return render_template("index.html", comps=comps, ranks=RANKS,
+                           types=TYPES, costs=COSTS, sort=sort)
 
 @app.route("/edit/<int:comp_id>", methods=["POST"])
 def edit(comp_id):
-    rank = request.form["rank"]
-    if rank not in RANKS:
-        rank = ""
     conn = get_db()
     conn.execute(
-        "UPDATE comps SET name = ?, units = ?, rank = ?, notes = ? WHERE id = ?",
-        (request.form["name"], request.form["units"], rank,
-         request.form["notes"], comp_id),
+        "UPDATE comps SET name = ?, units = ?, rank = ?, comp_type = ?, "
+        "cost = ?, notes = ? WHERE id = ?",
+        read_form() + (comp_id,),
     )
     conn.commit()
     conn.close()
-    return redirect(url_for("home"))
+    return back_home()
 
 @app.route("/delete/<int:comp_id>", methods=["POST"])
 def delete(comp_id):
@@ -64,7 +108,7 @@ def delete(comp_id):
     conn.execute("DELETE FROM comps WHERE id = ?", (comp_id,))
     conn.commit()
     conn.close()
-    return redirect(url_for("home"))
+    return back_home()
 
 init_db()
 
